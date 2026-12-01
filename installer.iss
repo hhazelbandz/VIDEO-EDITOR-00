@@ -1,4 +1,4 @@
-; Inno Setup script: builds BeatForge-Setup.exe from the package\ folder made by the workflow
+; Inno Setup script: builds BeatForge-Setup.exe from the stage\ folder made by the workflow
 [Setup]
 AppName=BeatForge Studio
 AppVersion=0.3.0
@@ -12,7 +12,7 @@ PrivilegesRequired=lowest
 DisableProgramGroupPage=yes
 
 [Files]
-Source: "package\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs
+Source: "stage\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\BeatForge Studio"; Filename: "{app}\BeatForge.exe"

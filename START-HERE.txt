@@ -1,5 +1,6 @@
-1. In your GitHub repo click Add file > Upload files.
-2. Drag EVERYTHING from this zip in (turn on "Hidden items" in File Explorer so .github is included).
-3. Commit. Open Actions > newest "CI" run. When test and build are green, scroll down to Artifacts.
-4. Download BeatForge-Installer, unzip it, run BeatForge-Setup.exe.
-(ci.yml and build.yml here are harmless placeholders that replace the old broken copies. Only main.yml builds.)
+1. In your GitHub repo open the .github/workflows folder and DELETE every file in it
+   except main.yml and release.yml (old broken workflows keep failing otherwise).
+2. Click Add file > Upload files. Drag EVERYTHING from this zip in
+   (turn on "Hidden items" in File Explorer so .github is included). Commit.
+3. Open Actions > newest "CI" run. When test and build are green, scroll to Artifacts.
+4. Download BeatForge-Installer (run BeatForge-Setup.exe) or BeatForge-Portable (BeatForge.exe, no install).
