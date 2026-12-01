@@ -54,15 +54,10 @@ jobs:
           Copy-Item $bin.FullName package/
           Copy-Item (Join-Path $bin.DirectoryName ffprobe.exe) package/
       - name: Build installer
+        shell: pwsh
         run: |
+          $t = (Get-Content installer.iss -Raw).Replace('Source: "BeatForge\*"', 'Source: "package\*"')
+          Set-Content installer.iss $t
           choco install innosetup -y --no-progress
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss
-      - name: Upload installer
-        uses: actions/upload-artifact@v4
-        with:
-          name: BeatForge-Installer
-          path: output/BeatForge-Setup.exe     - name: Upload installer
-        uses: actions/upload-artifact@v4
-        with:
-          name: BeatForge-Installer
-          path: output/BeatForge-Setup.exe
+      - nam
