@@ -1,4 +1,4 @@
-"""BeatForge Studio: timeline editor UI (Tkinter: ships with Python, works on Windows 7/8)."""
+"""Chicago Beats Studio (BeatForge engine): timeline editor UI (Tkinter: ships with Python, works on Windows 7/8)."""
 import glob
 import json
 import os
@@ -13,11 +13,12 @@ from PIL import ImageTk
 from .audio import BANDS
 from .paths import app_dir
 from .reactor import Reactor
-from . import render as R, timeline as T, captions as C
+from . import render as R, timeline as T, captions as C, theme as TH
 
 MEDIA = [("Video or image", "*.mp4 *.mov *.mkv *.avi *.webm *.wmv *.m4v *.png *.jpg *.jpeg *.bmp"), ("All", "*.*")]
 AUDIO = [("Audio", "*.mp3 *.wav *.flac *.m4a *.aac *.ogg"), ("All", "*.*")]
-COL = {"clip": "#3b6ea5", "region": "#d9822b", "cap": "#2a9d8f", "music": "#5a9e4b"}
+COL = {"clip": "#1b5e8a", "region": TH.ACCENT, "cap": "#8a6d0b", "music": "#1f8a3c"}
+EDGE = {"clip": TH.CYAN, "region": "#FF6B88", "cap": TH.GOLD, "music": TH.GREEN}
 RULER_H, LANE_H, LEFT = 24, 36, 6
 LANES = ["VIDEO", "HIGHLIGHT FX", "CAPTIONS", "MUSIC"]
 
@@ -37,8 +38,10 @@ def load_json_folder(name):
 class App(tk.Tk):
     def __init__(self):
         tk.Tk.__init__(self)
-        self.title("BeatForge Studio")
-        self.geometry("1120x780")
+        self.title("Chicago Beats Studio")
+        self.geometry("1280x780")
+        self.minsize(1100, 680)
+        TH.apply_theme(self)
         self.p = T.new_project()
         self.path = None
         self.sel = None
@@ -60,25 +63,38 @@ class App(tk.Tk):
 
     # ---------------- layout ----------------
     def _build(self):
+        head = ttk.Frame(self)
+        head.pack(fill="x", padx=10, pady=(8, 2))
+        ttk.Label(head, text="Chicago ", style="Brand.TLabel").pack(side="left")
+        ttk.Label(head, text="Beats ", style="BrandRed.TLabel").pack(side="left")
+        ttk.Label(head, text="Studio", style="Brand.TLabel").pack(side="left")
+        ttk.Button(head, text="EXPORT MP4", style="Accent.TButton", command=self.export).pack(side="right")
+        ttk.Button(head, text="Cancel", command=lambda: setattr(self, "cancel_flag", True)).pack(side="right", padx=6)
+        ttk.Button(head, text="Analyze audio (Beat Sync)", command=self.run_analyze).pack(side="right", padx=6)
         bar = ttk.Frame(self)
-        bar.pack(fill="x", padx=6, pady=4)
-        for text, fn in [("Add clips", self.add_clips), ("Add music", self.add_music),
-                         ("New caption", self.new_caption), ("Auto-captions", self.auto_captions),
-                         ("Import SRT", self.import_srt), ("Split at playhead", self.split_clip),
-                         ("Open", self.open_project), ("Save", self.save_project),
-                         ("Analyze audio", self.run_analyze), ("EXPORT MP4", self.export),
-                         ("Cancel", lambda: setattr(self, "cancel_flag", True)),
-                         ("Zoom +", lambda: self.zoom(1.4)), ("Zoom -", lambda: self.zoom(0.7))]:
-            ttk.Button(bar, text=text, command=fn).pack(side="left", padx=2)
+        bar.pack(fill="x", padx=10, pady=4)
+        groups = [
+            [("Open", self.open_project), ("Save", self.save_project)],
+            [("Add clips", self.add_clips), ("Add music", self.add_music)],
+            [("Split at playhead", self.split_clip)],
+            [("New caption", self.new_caption), ("Auto-captions", self.auto_captions), ("Import SRT", self.import_srt)],
+            [("Zoom +", lambda: self.zoom(1.4)), ("Zoom -", lambda: self.zoom(0.7))],
+        ]
+        for gi, grp in enumerate(groups):
+            if gi:
+                tk.Frame(bar, width=1, bg=TH.BORDER).pack(side="left", fill="y", padx=6, pady=2)
+            for text, fn in grp:
+                ttk.Button(bar, text=text, command=fn).pack(side="left", padx=2)
         mid = ttk.Frame(self)
-        mid.pack(fill="both", expand=True, padx=6)
-        self.prev = ttk.Label(mid, text="Preview")
+        mid.pack(fill="both", expand=True, padx=10)
+        self.prev = tk.Label(mid, text="Preview", bg="#000000", fg=TH.MUTED, font=TH.FONT,
+                            width=60, height=18, highlightthickness=1, highlightbackground=TH.ACCENT)
         self.prev.pack(side="left", padx=4, anchor="n")
-        self.insp = ttk.LabelFrame(mid, text="Inspector")
+        self.insp = ttk.LabelFrame(mid, text=" Inspector ", padding=8)
         self.insp.pack(side="left", fill="both", expand=True, padx=8)
         tl = ttk.Frame(self)
-        tl.pack(fill="x", padx=6, pady=4)
-        self.tl = tk.Canvas(tl, height=RULER_H + LANE_H * len(LANES) + 8, bg="#1b1b1f", highlightthickness=0)
+        tl.pack(fill="x", padx=10, pady=4)
+        self.tl = tk.Canvas(tl, height=RULER_H + LANE_H * len(LANES) + 8, bg=TH.BG, highlightthickness=1, highlightbackground=TH.ACCENT)
         sb = ttk.Scrollbar(tl, orient="horizontal", command=self.tl.xview)
         self.tl.configure(xscrollcommand=sb.set)
         self.tl.pack(fill="x")
@@ -88,8 +104,8 @@ class App(tk.Tk):
         self.tl.bind("<ButtonRelease-1>", self.on_release)
         self.tl.bind("<Delete>", lambda e: self.delete_sel())
         self.bar = ttk.Progressbar(self, maximum=1.0)
-        self.bar.pack(fill="x", padx=6)
-        self.status = ttk.Label(self, text="Add clips, then drag on the HIGHLIGHT FX lane to pick a section that reacts to the audio.")
+        self.bar.pack(fill="x", padx=10)
+        self.status = ttk.Label(self, style="Status.TLabel", text="Add clips, then drag on the HIGHLIGHT FX lane to pick a section that reacts to the audio.")
         self.status.pack(anchor="w", padx=8, pady=2)
 
     # ---------------- helpers ----------------
@@ -121,7 +137,7 @@ class App(tk.Tk):
                     self.say(m[1])
                 elif m[0] == "err":
                     self.say("Error")
-                    messagebox.showerror("BeatForge", m[1])
+                    messagebox.showerror("Chicago Beats Studio", m[1])
         except queue.Empty:
             pass
         self.after(100, self._poll)
@@ -149,7 +165,7 @@ class App(tk.Tk):
                     self.p["size"] = list(R.fit(w, h, 1280))
                 self.p["clips"].append(T.make_clip(path))
             except Exception as ex:
-                messagebox.showerror("BeatForge", "%s\n\n%s" % (path, ex))
+                messagebox.showerror("Chicago Beats Studio", "%s\n\n%s" % (path, ex))
         self.an = None
         self.redraw()
         self.update_preview()
@@ -184,7 +200,7 @@ class App(tk.Tk):
     def auto_captions(self):
         i = self.sel[1] if self.sel and self.sel[0] == "clip" else self.clip_at_playhead()[0]
         if i is None:
-            return messagebox.showinfo("BeatForge", "Click a clip (or put the playhead on one) first.")
+            return messagebox.showinfo("Chicago Beats Studio", "Click a clip (or put the playhead on one) first.")
         c = self.p["clips"][i]
         s = T.layout(self.p)[0][i][0]
         tr = messagebox.askyesno("Translate", "Translate speech to English?\n(No = captions in the spoken language)")
@@ -282,7 +298,7 @@ class App(tk.Tk):
 
     def export(self):
         if not self.p["clips"]:
-            return messagebox.showinfo("BeatForge", "Add a clip first.")
+            return messagebox.showinfo("Chicago Beats Studio", "Add a clip first.")
         out = filedialog.asksaveasfilename(defaultextension=".mp4", filetypes=[("MP4", "*.mp4")])
         if not out:
             return
@@ -290,7 +306,7 @@ class App(tk.Tk):
         self.say("Rendering...")
         prog = lambda v: self.q.put(("prog", v))
         self.run_bg(lambda: T.render_project(self.p, out, progress=prog, cancel=lambda: self.cancel_flag),
-                    lambda o: (self.say("Done: " + o), messagebox.showinfo("BeatForge", "Saved:\n" + o)))
+                    lambda o: (self.say("Done: " + o), messagebox.showinfo("Chicago Beats Studio", "Saved:\n" + o)))
 
     def zoom(self, k):
         self.pps = max(8.0, min(400.0, self.pps * k))
@@ -342,18 +358,18 @@ class App(tk.Tk):
         c.configure(scrollregion=(0, 0, width, RULER_H + LANE_H * len(LANES) + 8))
         step = 1 if self.pps >= 40 else 5 if self.pps >= 12 else 15
         for s in range(0, int(width / self.pps) + 1, step):
-            c.create_line(self.X(s), 0, self.X(s), RULER_H, fill="#555")
-            c.create_text(self.X(s) + 3, 8, text="%d:%02d" % (s // 60, s % 60), anchor="w", fill="#aaa", font=("Arial", 8))
+            c.create_line(self.X(s), 0, self.X(s), RULER_H, fill=TH.BORDER)
+            c.create_text(self.X(s) + 3, 8, text="%d:%02d" % (s // 60, s % 60), anchor="w", fill=TH.MUTED, font=("Segoe UI", 8))
         for lane, name in enumerate(LANES):
             y = RULER_H + lane * LANE_H
-            c.create_rectangle(0, y, width, y + LANE_H - 2, fill="#26262c", outline="")
-            c.create_text(4, y + 3, text=name, anchor="nw", fill="#666", font=("Arial", 7))
+            c.create_rectangle(0, y, width, y + LANE_H - 2, fill=TH.PANEL, outline="")
+            c.create_text(4, y + 3, text=name, anchor="nw", fill=TH.MUTED, font=("Segoe UI", 8, "bold"))
             kind = ["clip", "region", "cap", "music"][lane]
             for k, i, s, e in self.items(lane):
                 sel = self.sel == (k, i)
                 c.create_rectangle(self.X(s), y + 12, self.X(e), y + LANE_H - 4, fill=COL[k],
-                                   outline="white" if sel else "", width=2)
-                c.create_text(self.X(s) + 4, y + 22, text=self.label(k, i), anchor="w", fill="white", font=("Arial", 8))
+                                   outline="white" if sel else EDGE[k], width=2)
+                c.create_text(self.X(s) + 4, y + 22, text=self.label(k, i), anchor="w", fill="white", font=("Segoe UI", 9, "bold"))
         if self.an is not None:
             curve = self.an.curve(Reactor())
             fps = int(self.p.get("fps", 30))
@@ -363,12 +379,12 @@ class App(tk.Tk):
             for i in range(0, len(curve), st):
                 pts += [self.X(i / float(fps)), y0 + LANE_H - 6 - float(curve[i]) * (LANE_H - 12)]
             if len(pts) >= 4:
-                c.create_line(*pts, fill="#ff4d6d")
+                c.create_line(*pts, fill=TH.CYAN)
         if self.drag and self.drag.get("kind") == "new":
             a, b = sorted((self.drag["t0"], self.drag["t1"]))
             y = RULER_H + self.drag["lane"] * LANE_H
             c.create_rectangle(self.X(a), y + 12, self.X(b), y + LANE_H - 4, outline="white", dash=(3, 2))
-        c.create_line(self.X(self.playhead), 0, self.X(self.playhead), RULER_H + LANE_H * len(LANES), fill="#ff3030", width=2)
+        c.create_line(self.X(self.playhead), 0, self.X(self.playhead), RULER_H + LANE_H * len(LANES), fill=TH.ACCENT, width=2)
 
     # ---------------- mouse ----------------
     def pos(self, ev):
@@ -482,7 +498,7 @@ class App(tk.Tk):
     def show_inspector(self):
         self.clear_insp()
         if not self.sel:
-            self.insp.config(text="Project")
+            self.insp.config(text=" Project ")
             self.fps_v = tk.StringVar(value=str(self.p["fps"]))
             self.w_v = tk.StringVar(value=str(self.p["size"][0]))
             self.h_v = tk.StringVar(value=str(self.p["size"][1]))
