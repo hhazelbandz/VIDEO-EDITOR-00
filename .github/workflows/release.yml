@@ -1,0 +1,54 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]          # git tag v0.3.0 && git push --tags
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.8"
+      - name: Install FFmpeg
+        run: choco install ffmpeg -y --no-progress
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+      - name: Build BeatForge.exe
+        run: pyinstaller --onefile --windowed --hidden-import PIL._tkinter_finder --name BeatForge main.py
+      - name: Bundle app folder
+        shell: pwsh
+        run: |
+          # NOTE: folder is called "stage", NOT "BeatForge"/"package" clashes. Windows is case-insensitive,
+          # so a folder named BeatForge collides with the repo's beatforge/ source folder.
+          if (Test-Path stage) { Remove-Item stage -Recurse -Force }
+          New-Item -ItemType Directory -Path stage | Out-Null
+          Copy-Item dist/BeatForge.exe stage/
+          Copy-Item presets, effects, captions, README.md stage/ -Recurse
+          $bin = Get-ChildItem C:\ProgramData\chocolatey\lib\ffmpeg -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+          if (-not $bin) { throw "ffmpeg.exe not found" }
+          Copy-Item $bin.FullName stage/
+          Copy-Item (Join-Path $bin.DirectoryName ffprobe.exe) stage/
+          Get-ChildItem stage
+      - name: Build installer (BeatForge-Setup.exe)
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) {
+            $iscc = @("C:\Program Files (x86)\Inno Setup 6\ISCC.exe","C:\Program Files\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $iscc) { throw "ISCC.exe not found" }
+          & $iscc installer.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
+          Get-ChildItem output
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: output/BeatForge-Setup.exe
