@@ -1,0 +1,2 @@
+{"name": "Bass Pump", "band": "bass", "attack_ms": 30, "release_ms": 180, "sensitivity": 1.0, "threshold": 0.0,
+ "effects": [{"effect": "pump", "params": {"max_scale": 1.12}}]}

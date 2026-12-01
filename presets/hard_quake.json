@@ -1,0 +1,2 @@
+{"name": "Hard Quake", "band": "bass", "attack_ms": 15, "release_ms": 120, "sensitivity": 1.2, "threshold": 0.15,
+ "effects": [{"effect": "earthquake", "params": {"max_shift": 40, "rotate_deg": 1.5, "rgb_split": 8}}]}
